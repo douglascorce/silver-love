@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -287,6 +286,7 @@ accept="image/jpeg,image/png,image/webp">
 
 <div class="actions">
 <button id="salvar">Salvar joia</button>
+<button type="button" id="excluirJoia" class="red" hidden>Excluir joia</button>
 <button type="button" id="limpar" class="gray">
 Limpar
 </button>
@@ -1023,6 +1023,7 @@ $("ativo").checked=true;
 $("tituloProduto").textContent="➕ Cadastrar joia";
 
 $("salvar").textContent="Salvar joia";
+$("excluirJoia").hidden=true;
 
 estoqueAnterior=null;
 
@@ -1083,12 +1084,42 @@ $("preview").hidden=false;
 $("tituloProduto").textContent="✏️ Editar joia";
 
 $("salvar").textContent="Salvar alterações";
+$("excluirJoia").hidden=false;
 
 calcularLucro();
 
 $("cadastro").scrollIntoView();
 
 }
+
+// EXCLUIR CADASTRO
+$("excluirJoia").onclick=async()=>{
+  if(!autorizado||ocupado)return;
+  const id=$("produtoId").value;
+  const p=produtos.find(x=>x.id===id);
+  if(!p)return msg("Atualize a lista e abra a joia novamente.",true);
+  if(!confirm(`Excluir definitivamente este cadastro?\n\nCódigo: ${p.codigo}\nJoia: ${p.nome}\nEstoque: ${p.estoque}\n\nConfira se é o cadastro duplicado. Esta ação não pode ser desfeita.`))return;
+  ocupado=true;
+  $("excluirJoia").disabled=true;
+  $("salvar").disabled=true;
+  try{
+    const {data,error}=await db.from("produtos").delete()
+      .eq("id",id).eq("estoque",p.estoque).eq("codigo",p.codigo)
+      .select("id").maybeSingle();
+    if(error)throw error;
+    if(!data)throw new Error("Exclusão não realizada. Confira as permissões ou atualize a lista.");
+    limparForm();
+    if(carga)await carga;
+    await carregar();
+    msg("Cadastro excluído com sucesso. A foto foi preservada.");
+  }catch(e){
+    msg("Não foi possível excluir: "+erro(e),true);
+  }finally{
+    ocupado=false;
+    $("excluirJoia").disabled=false;
+    $("salvar").disabled=false;
+  }
+};
 
 // FOTOS
 
@@ -1257,6 +1288,7 @@ throw new Error(
 gravado=true;
 
 $("produtoId").value=r.data.id;
+$("excluirJoia").hidden=false;
 
 estoqueAnterior=item.estoque;
 
